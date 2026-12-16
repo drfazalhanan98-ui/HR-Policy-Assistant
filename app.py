@@ -51,7 +51,7 @@ pipeline = st.session_state.rag_pipeline
 # ---------------------------------
 
 st.sidebar.title("Navigation")
-st.sidebar.info("HR Policy Assistant | RAG v1.1")
+st.sidebar.info("HR Policy Assistant | RAG v1.2")
 
 st.sidebar.metric(
     "Indexed document chunks",
@@ -158,24 +158,25 @@ if st.button("Get Answer"):
                 for number, source in enumerate(
                     result["sources"], start=1
                 ):
-                    with st.expander(
-                        f"Source {number}: {source['document']}"
-                    ):
+                    st.markdown(
+                        f"**Source {number}: {source['document']}**"
+                    )
 
-                        st.write(source["text"])
+                    st.write(source["text"])
 
-                        page = source.get(
-                            "page",
-                            "Not available"
-                        )
+                    page = source.get(
+                        "page",
+                        "Not available"
+                    )
 
-                        st.caption(
-                            f"PDF Page: {page}"
-                        )
+                    st.caption(f"PDF Page: {page}")
 
-                        st.caption(
-                            f"Similarity score: {source['score']}"
-                        )
+                    st.caption(
+                        f"Similarity score: {source.get('score', 'Not available')}"
+                    )
+
+                    if number < len(result["sources"]):
+                        st.divider()
 
             else:
                 st.info(
