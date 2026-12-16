@@ -1,11 +1,13 @@
-
 import re
 
 
 def chunk_text(text, chunk_size=400, overlap=60):
     """
-    Divide text into overlapping chunks while
-    preserving PDF page information.
+    Divide text into chunks and preserve PDF page metadata.
+
+    PDF extraction inserts markers such as [Page 1] and [Page 2].
+    Each page is split independently so every chunk receives the
+    correct physical PDF page number.
     """
 
     if not isinstance(text, str):
@@ -19,27 +21,31 @@ def chunk_text(text, chunk_size=400, overlap=60):
             "Overlap must be non-negative and smaller than chunk size."
         )
 
-    # Detect PDF page markers
-    page_pattern = r"\[Page\s+(\d+)\]"
-
-    sections = re.split(page_pattern, text)
+    # Find every page marker, even if whitespace around it varies.
+    page_pattern = re.compile(r"\[Page\s+(\d+)\]", re.IGNORECASE)
+    matches = list(page_pattern.finditer(text))
 
     page_sections = []
 
-    if len(sections) > 1:
-        for i in range(1, len(sections), 2):
-            page_number = int(sections[i])
-            page_text = sections[i + 1].strip()
+    if matches:
+        for index, match in enumerate(matches):
+            page_number = int(match.group(1))
+            content_start = match.end()
 
+            if index + 1 < len(matches):
+                content_end = matches[index + 1].start()
+            else:
+                content_end = len(text)
+
+            page_text = text[content_start:content_end].strip()
             page_sections.append((page_number, page_text))
     else:
-        # DOCX and TXT: physical page numbers unavailable
+        # TXT and DOCX files do not provide reliable physical page numbers.
         page_sections.append((None, text.strip()))
 
     chunks = []
 
     for page_number, page_text in page_sections:
-
         words = page_text.split()
 
         if not words:
@@ -49,7 +55,6 @@ def chunk_text(text, chunk_size=400, overlap=60):
 
         while start < len(words):
             end = start + chunk_size
-
             chunk = " ".join(words[start:end])
 
             chunks.append({
@@ -66,9 +71,7 @@ def chunk_text(text, chunk_size=400, overlap=60):
 
 
 def chunk_document(text):
-    """
-    Create page-aware chunks using default RAG settings.
-    """
+    """Create page-aware chunks using the default RAG settings."""
     return chunk_text(
         text,
         chunk_size=400,
