@@ -51,7 +51,7 @@ pipeline = st.session_state.rag_pipeline
 # ---------------------------------
 
 st.sidebar.title("Navigation")
-st.sidebar.info("HR Policy Assistant | RAG v1.0")
+st.sidebar.info("HR Policy Assistant | RAG v1.1")
 
 st.sidebar.metric(
     "Indexed document chunks",
@@ -138,12 +138,18 @@ if st.button("Get Answer"):
 
     else:
         try:
-            with st.spinner("Searching policies and generating answer..."):
+            with st.spinner(
+                "Searching policies and generating answer..."
+            ):
 
                 result = pipeline.ask_question(question)
 
             st.subheader("AI Answer")
             st.write(result["answer"])
+
+            # ---------------------------------
+            # Retrieved Sources with Page Details
+            # ---------------------------------
 
             st.subheader("Retrieved Sources")
 
@@ -155,13 +161,26 @@ if st.button("Get Answer"):
                     with st.expander(
                         f"Source {number}: {source['document']}"
                     ):
+
                         st.write(source["text"])
+
+                        page = source.get(
+                            "page",
+                            "Not available"
+                        )
+
+                        st.caption(
+                            f"PDF Page: {page}"
+                        )
+
                         st.caption(
                             f"Similarity score: {source['score']}"
                         )
 
             else:
-                st.info("No relevant sources were retrieved.")
+                st.info(
+                    "No relevant sources were retrieved."
+                )
 
         except Exception as error:
             st.error(f"An error occurred: {error}")
