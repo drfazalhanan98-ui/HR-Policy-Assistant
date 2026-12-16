@@ -15,7 +15,9 @@ class RAGPipeline:
 
     def __init__(self, api_key):
         self.api_key = api_key
+
         self.vector_store = VectorStore(dimension=384)
+
         self.retriever = Retriever(
             self.vector_store,
             top_k=4
@@ -37,25 +39,35 @@ class RAGPipeline:
         # 2. Clean text
         cleaned_text = clean_document_text(raw_text)
 
-        # 3. Divide text into chunks
-        chunks = chunk_document(cleaned_text)
+        # 3. Create page-aware chunks
+        chunk_records = chunk_document(cleaned_text)
 
-        if not chunks:
+        if not chunk_records:
             raise ValueError("No text chunks were generated.")
 
-        # 4. Generate embeddings
+        # 4. Extract chunk text for embeddings
+        chunks = [
+            item["text"]
+            for item in chunk_records
+        ]
+
+        # 5. Generate embeddings
         embeddings = generate_embeddings(chunks)
 
-        # 5. Prepare source metadata
+        # 6. Prepare source metadata
         metadata = [
             {
                 "source": uploaded_file.name,
-                "page": "See page markers in extracted text"
+                "page": (
+                    item["page"]
+                    if item["page"] is not None
+                    else "Not available"
+                )
             }
-            for _ in chunks
+            for item in chunk_records
         ]
 
-        # 6. Store chunks and vectors
+        # 7. Store chunks and metadata
         self.vector_store.add_documents(
             chunks,
             embeddings,
@@ -87,11 +99,16 @@ class RAGPipeline:
             self.api_key
         )
 
-        # 3. Return answer and source information
+        # 3. Prepare source references
         sources = [
             {
                 "document": item["metadata"].get(
-                    "source", "Unknown document"
+                    "source",
+                    "Unknown document"
+                ),
+                "page": item["metadata"].get(
+                    "page",
+                    "Not available"
                 ),
                 "score": round(item["score"], 4),
                 "text": item["text"]
