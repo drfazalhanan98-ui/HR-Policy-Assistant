@@ -1,15 +1,11 @@
 
+import re
+
+
 def chunk_text(text, chunk_size=400, overlap=60):
     """
-    Divide document text into smaller overlapping chunks.
-
-    Parameters:
-        text (str): Cleaned document text.
-        chunk_size (int): Maximum words per chunk.
-        overlap (int): Number of overlapping words.
-
-    Returns:
-        list: List of text chunks.
+    Divide text into overlapping chunks while
+    preserving PDF page information.
     """
 
     if not isinstance(text, str):
@@ -23,31 +19,55 @@ def chunk_text(text, chunk_size=400, overlap=60):
             "Overlap must be non-negative and smaller than chunk size."
         )
 
-    words = text.split()
+    # Detect PDF page markers
+    page_pattern = r"\[Page\s+(\d+)\]"
 
-    if not words:
-        return []
+    sections = re.split(page_pattern, text)
+
+    page_sections = []
+
+    if len(sections) > 1:
+        for i in range(1, len(sections), 2):
+            page_number = int(sections[i])
+            page_text = sections[i + 1].strip()
+
+            page_sections.append((page_number, page_text))
+    else:
+        # DOCX and TXT: physical page numbers unavailable
+        page_sections.append((None, text.strip()))
 
     chunks = []
-    start = 0
 
-    while start < len(words):
-        end = start + chunk_size
+    for page_number, page_text in page_sections:
 
-        chunk = " ".join(words[start:end])
-        chunks.append(chunk)
+        words = page_text.split()
 
-        if end >= len(words):
-            break
+        if not words:
+            continue
 
-        start = end - overlap
+        start = 0
+
+        while start < len(words):
+            end = start + chunk_size
+
+            chunk = " ".join(words[start:end])
+
+            chunks.append({
+                "text": chunk,
+                "page": page_number
+            })
+
+            if end >= len(words):
+                break
+
+            start = end - overlap
 
     return chunks
 
 
 def chunk_document(text):
     """
-    Create chunks using the default RAG settings.
+    Create page-aware chunks using default RAG settings.
     """
     return chunk_text(
         text,
